@@ -1,0 +1,3 @@
+# dados de clientes: nunca versionar
+*.json
+*.csv

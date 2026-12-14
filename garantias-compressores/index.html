@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garantias de Compressores</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Garantias de Compressores</h1>
+      <span id="ultimoBackup"></span>
+      <label class="btn" tabindex="0" id="restaurarBtn"
+        >Restaurar<input type="file" id="restaurar" accept=".json" hidden
+      /></label>
+      <button class="btn" id="exportar">Exportar Excel</button>
+      <button class="btn" id="backup">Fazer backup</button>
+    </header>
+
+    <div class="layout">
+      <main>
+        <div class="barra">
+          <input
+            type="search"
+            id="busca"
+            aria-label="Pesquisar"
+            placeholder="Pesquisar pedido, cliente, código, nº de série ou chave…"
+          />
+          <button class="btn primario" id="nova">+ Nova garantia</button>
+        </div>
+        <div class="filtros" id="filtros"></div>
+        <div class="tabela">
+          <table>
+            <thead>
+              <tr>
+                <th>Pedido / NF</th>
+                <th>Cliente</th>
+                <th>Produto</th>
+                <th>Venda / Retorno</th>
+                <th>Motivo</th>
+                <th>Ordem</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="linhas"></tbody>
+          </table>
+          <p id="vazio" hidden></p>
+        </div>
+      </main>
+
+      <aside id="painel" hidden>
+        <h2 id="tituloForm"></h2>
+        <form id="form">
+          <label>Pedido / NF<input name="pedido" required /></label>
+          <label>Código do cliente<input name="codCliente" /></label>
+          <label>Nome do cliente<input name="cliente" required /></label>
+          <label>Código interno do produto<input name="codProduto" /></label>
+          <label>Produto<input name="produto" required /></label>
+          <label>Marca<input name="marca" list="marcas" /></label>
+          <label>Nº de série<input name="serie" /></label>
+          <label>Data da venda<input type="date" name="venda" /></label>
+          <label>Data do retorno<input type="date" name="retorno" /></label>
+          <label
+            >Motivo da garantia<input name="motivo" list="motivos"
+          /></label>
+          <label>Ordem<input name="ordem" list="ordens" /></label>
+          <label>Status<select name="status"></select></label>
+          <fieldset>
+            <legend>Chaves de nota fiscal</legend>
+            <div id="chaves"></div>
+            <button type="button" class="btn" id="addChave">
+              + Adicionar chave
+            </button>
+          </fieldset>
+          <label>Observações<textarea name="obs" rows="3"></textarea></label>
+          <button class="btn primario">Salvar garantia</button>
+          <button type="button" class="btn" id="fechar">Fechar</button>
+          <button type="button" class="btn perigo" id="excluir">
+            Excluir garantia
+          </button>
+        </form>
+      </aside>
+    </div>
+
+    <section id="detalhes" hidden>
+      <div class="det-topo">
+        <button class="btn" id="voltar">← Voltar</button>
+        <div class="det-titulo">
+          <h2 id="detTitulo"></h2>
+          <span id="detSub"></span>
+        </div>
+        <span id="detStatus"></span>
+        <button class="btn primario" id="editar">Editar</button>
+      </div>
+      <div id="detCorpo"></div>
+    </section>
+
+    <datalist id="marcas">
+      <option value="Embraco"></option>
+      <option value="Tecumseh"></option>
+      <option value="Copeland"></option>
+      <option value="Electrolux"></option>
+    </datalist>
+    <datalist id="motivos">
+      <option value="Sem compressão"></option>
+      <option value="Não parte"></option>
+      <option value="Curto-circuito"></option>
+      <option value="Ruído excessivo"></option>
+    </datalist>
+    <datalist id="ordens">
+      <option value="1ª"></option>
+      <option value="2ª"></option>
+      <option value="3ª"></option>
+    </datalist>
+
+    <script src="script.js"></script>
+  </body>
+</html>
