@@ -51,7 +51,8 @@
       <aside id="painel" hidden>
         <h2 id="tituloForm"></h2>
         <form id="form">
-          <label>Pedido / NF<input name="pedido" required /></label>
+          <label>Pedido<input name="pedido" required /></label>
+          <label>Nº da nota fiscal<input name="nf" /></label>
           <label>Código do cliente<input name="codCliente" /></label>
           <label>Nome do cliente<input name="cliente" required /></label>
           <label>Código interno do produto<input name="codProduto" /></label>
@@ -100,6 +101,7 @@
       <option value="Tecumseh"></option>
       <option value="Copeland"></option>
       <option value="Electrolux"></option>
+      <option value="Danfoss"></option>
     </datalist>
     <datalist id="motivos">
       <option value="Sem compressão"></option>
@@ -114,5 +116,7 @@
     </datalist>
 
     <script src="script.js"></script>
+    <script src="relatorio.js"></script>
+    <script src="catalogo.js"></script>
   </body>
 </html>

@@ -223,12 +223,8 @@ fieldset {
   grid-template-columns: 1fr auto;
   gap: 6px;
 }
-.chave select,
 .chave input {
   margin: 0;
-}
-.chave input {
-  grid-column: 1 / -1;
 }
 .chave small {
   grid-column: 1 / -1;

@@ -7,9 +7,9 @@ const STATUS = {
   recusado: "Recusado",
 };
 const PRAZO_DIAS = 15; // acima disso, a pendência aparece como atrasada
-const TIPOS = ["Troca", "Venda", "Devolução", "Remessa"];
 const CAMPOS = [
   "pedido",
+  "nf",
   "codCliente",
   "cliente",
   "codProduto",
@@ -211,7 +211,9 @@ function linha(g) {
   };
 
   const abrirBotao = criar("button", g.pedido); // permite abrir pelo teclado
-  celula("").replaceChildren(abrirBotao);
+  const primeira = celula("");
+  primeira.replaceChildren(abrirBotao);
+  if (g.nf) primeira.append(criar("small", `NF ${g.nf}`));
   celula(g.cliente, g.codCliente && `Cód. ${g.codCliente}`);
   celula(
     g.produto,
@@ -278,12 +280,8 @@ function fechar() {
   desenhar();
 }
 
-function adicionarChave({ tipo = "Troca", chave = "" } = {}) {
+function adicionarChave({ chave = "" } = {}) {
   const bloco = criar("div", undefined, "chave");
-  const select = criar("select");
-  select.setAttribute("aria-label", "Tipo da nota");
-  select.append(...TIPOS.map((t) => criar("option", t)));
-  select.value = tipo;
 
   const remover = criar("button", "Remover", "btn");
   remover.type = "button";
@@ -311,7 +309,7 @@ function adicionarChave({ tipo = "Troca", chave = "" } = {}) {
   input.oninput = conferir;
   conferir();
 
-  bloco.append(select, remover, input, aviso);
+  bloco.append(input, remover, aviso);
   $("chaves").append(bloco);
 }
 
@@ -339,10 +337,7 @@ form.addEventListener("submit", async (e) => {
     registro[c] = form.elements[c].value.trim();
   });
   registro.chaves = [...document.querySelectorAll(".chave")]
-    .map((b) => ({
-      tipo: b.querySelector("select").value,
-      chave: b.querySelector("input").value,
-    }))
+    .map((b) => ({ chave: b.querySelector("input").value }))
     .filter((c) => c.chave);
 
   if (
@@ -387,7 +382,7 @@ async function verDetalhes(g) {
   fechar();
   detalheAtual = g;
   $("detTitulo").textContent = `Pedido ${g.pedido}`;
-  $("detSub").textContent = g.cliente;
+  $("detSub").textContent = g.nf ? `${g.cliente} · NF ${g.nf}` : g.cliente;
   $("detStatus").textContent = STATUS[g.status];
   $("detStatus").className = `status ${g.status}`;
 
@@ -404,7 +399,7 @@ async function verDetalhes(g) {
   const notas = criar("article", undefined, "largo");
   notas.append(criar("h3", "Chaves de nota fiscal"));
   if (!g.chaves?.length) notas.append(criar("p", "Nenhuma chave cadastrada."));
-  (g.chaves || []).forEach(({ tipo, chave }) => {
+  (g.chaves || []).forEach(({ chave }) => {
     const copiar = criar("button", "Copiar", "btn");
     copiar.onclick = () =>
       navigator.clipboard
@@ -416,11 +411,7 @@ async function verDetalhes(g) {
           copiar.textContent = "Selecione e copie";
         });
     const item = criar("div", undefined, "det-chave");
-    item.append(
-      criar("strong", tipo),
-      criar("span", chave.replace(/(.{4})/g, "$1 ").trim()),
-      copiar,
-    );
+    item.append(criar("span", chave.replace(/(.{4})/g, "$1 ").trim()), copiar);
     notas.append(item);
   });
 
@@ -428,6 +419,8 @@ async function verDetalhes(g) {
     cartao("Cliente", [
       ["Nome", g.cliente],
       ["Código", g.codCliente],
+      ["Pedido", g.pedido],
+      ["Nº da nota fiscal", g.nf],
     ]),
     cartao("Produto", [
       ["Nome", g.produto],
@@ -552,7 +545,8 @@ $("exportar").onclick = () => {
     return `"${t.replace(/"/g, '""')}"`;
   };
   const titulos = [
-    "Pedido/NF",
+    "Pedido",
+    "Nº da NF",
     "Cód. cliente",
     "Cliente",
     "Cód. produto",
@@ -575,7 +569,7 @@ $("exportar").onclick = () => {
           ? STATUS[g[c]]
           : g[c],
     ),
-    (g.chaves || []).map((c) => `${c.tipo}: ${c.chave}`).join(" / "),
+    (g.chaves || []).map((c) => c.chave).join(" / "),
   ]);
   const csv = [titulos, ...linhas]
     .map((l) => l.map(celula).join(";"))
