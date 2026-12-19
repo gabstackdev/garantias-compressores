@@ -19,32 +19,96 @@
 
     <div class="layout">
       <main>
-        <div class="barra">
-          <input
-            type="search"
-            id="busca"
-            aria-label="Pesquisar"
-            placeholder="Pesquisar pedido, cliente, código, nº de série ou chave…"
-          />
-          <button class="btn primario" id="nova">+ Nova garantia</button>
+        <nav class="abas">
+          <button class="aba ativa" id="abaGarantias">Garantias</button>
+          <button class="aba" id="abaEnvios">
+            Envios para a fábrica
+            <span class="contador" id="contaEnvios"></span>
+          </button>
+        </nav>
+
+        <div class="visao" id="visaoGarantias">
+          <div class="barra">
+            <select id="mes" aria-label="Mês"></select>
+            <input
+              type="search"
+              id="busca"
+              aria-label="Pesquisar"
+              placeholder="Pesquisar pedido, cliente, código, nº de série ou chave…"
+            />
+            <button class="btn primario" id="nova">+ Nova garantia</button>
+          </div>
+          <p class="aviso-meses" id="avisoMeses" hidden></p>
+          <div class="filtros" id="filtros"></div>
+          <div class="tabela">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pedido / NF</th>
+                  <th>Cliente</th>
+                  <th>Produto</th>
+                  <th>Venda / Retorno</th>
+                  <th>Motivo</th>
+                  <th>Ordem</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="linhas"></tbody>
+            </table>
+            <p id="vazio" hidden></p>
+          </div>
         </div>
-        <div class="filtros" id="filtros"></div>
-        <div class="tabela">
-          <table>
-            <thead>
-              <tr>
-                <th>Pedido / NF</th>
-                <th>Cliente</th>
-                <th>Produto</th>
-                <th>Venda / Retorno</th>
-                <th>Motivo</th>
-                <th>Ordem</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="linhas"></tbody>
-          </table>
-          <p id="vazio" hidden></p>
+
+        <div class="visao" id="visaoEnvios" hidden>
+          <section>
+            <h2>Para enviar agora</h2>
+            <div class="tabela">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido / NF</th>
+                    <th>Cliente</th>
+                    <th>Produto</th>
+                    <th>Retorno</th>
+                    <th>Motivo</th>
+                    <th>Parado há</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="linhasEnvios"></tbody>
+              </table>
+              <p id="vazioEnvios" hidden>
+                Nenhum compressor para enviar à fábrica.
+              </p>
+            </div>
+          </section>
+
+          <section>
+            <h2>Enviados à fábrica</h2>
+            <div class="barra">
+              <select id="mesEnvios" aria-label="Mês do envio"></select>
+            </div>
+            <p class="aviso-meses" id="avisoEnvios" hidden></p>
+            <div class="filtros" id="filtrosEnvios"></div>
+            <div class="tabela">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido / NF</th>
+                    <th>Cliente</th>
+                    <th>Produto</th>
+                    <th>Enviado em</th>
+                    <th>Motivo</th>
+                    <th>Situação</th>
+                  </tr>
+                </thead>
+                <tbody id="linhasEnviados"></tbody>
+              </table>
+              <p id="vazioEnviados" hidden>
+                Nenhum compressor enviado neste período.
+              </p>
+            </div>
+          </section>
         </div>
       </main>
 

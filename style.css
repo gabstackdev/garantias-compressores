@@ -156,16 +156,23 @@ td small {
   margin-top: 2px;
   color: var(--suave);
 }
-td button {
+td .pedido {
   border: 0;
   padding: 0;
   background: none;
-  color: var(--azul);
+  color: var(--texto);
   font: inherit;
-  text-decoration: underline;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
 }
-#vazio {
+td .pedido:hover {
+  color: var(--azul);
+  text-decoration: underline;
+}
+#vazio,
+#vazioEnvios,
+#vazioEnviados {
   padding: 24px;
   text-align: center;
   color: var(--suave);
@@ -192,6 +199,10 @@ td button {
 .recusado {
   background: #fbe0de;
   color: #94201a;
+}
+.enviar {
+  background: #c2410c;
+  color: #fff;
 }
 
 aside {
@@ -307,4 +318,96 @@ dd {
   flex: 1 1 280px;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+/* abas, mês e envios */
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 2px solid var(--linha);
+}
+.aba {
+  min-height: 44px;
+  margin-bottom: -2px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--suave);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aba.ativa {
+  color: var(--azul);
+  border-bottom-color: var(--azul);
+}
+.contador {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #e9eef4;
+  color: var(--texto);
+  font-size: 12px;
+}
+.contador.alerta {
+  background: #c2410c;
+  color: #fff;
+}
+.contador:empty {
+  display: none;
+}
+.visao {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.barra select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 200px;
+  margin: 0;
+}
+.aviso-meses {
+  margin: 0;
+  font-size: 13px;
+  color: var(--suave);
+}
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--azul);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+tr.urgente td:first-child {
+  box-shadow: inset 4px 0 0 #c2410c;
+}
+tr.grupo td {
+  background: #fff1e8;
+  color: #9a3412;
+  font-weight: 700;
+  cursor: default;
+}
+#visaoEnvios {
+  gap: 28px;
+}
+.visao section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.visao section h2 {
+  margin: 0;
+}
+td select {
+  width: auto;
+  min-width: 180px;
+  min-height: 40px;
+  margin: 0;
+  font-weight: 600;
 }

@@ -2,6 +2,7 @@ const CHAVE_DADOS = "garantias:v1";
 const CHAVE_BACKUP = "garantias:ultimoBackup";
 const STATUS = {
   analise: "Em análise",
+  enviar: "Enviar para fábrica",
   aguardando: "Aguardando fabricante",
   trocado: "Trocado",
   recusado: "Recusado",
@@ -31,6 +32,10 @@ let podeSalvar = true;
 let garantias = carregar();
 let editando = null; // id da garantia aberta
 let filtro = "todas";
+let aba = "garantias"; // 'garantias' ou 'envios'
+let mesSelecionado = ""; // AAAA-MM, 'todos' ou 'pendentes'
+let mesEnvios = ""; // AAAA-MM, 'todos' ou 'aguardando'
+let filtroEnvios = "todas";
 let alterado = false;
 
 // ---------- armazenamento ----------
@@ -74,17 +79,19 @@ const dataBR = (d) => (d ? d.split("-").reverse().join("/") : "—");
 const hoje = () => new Date().toLocaleDateString("en-CA"); // AAAA-MM-DD no horário local
 
 // Dias desde o retorno. null = garantia já resolvida ou sem data de retorno.
-const pendente = (g) => g.status === "analise" || g.status === "aguardando";
+const pendente = (g) =>
+  g.status === "analise" || g.status === "enviar" || g.status === "aguardando";
+const diasDesde = (data) =>
+  Math.max(0, Math.round((new Date(hoje()) - new Date(data)) / 86400000));
 function diasParado(g) {
-  if (!pendente(g) || !g.retorno) return null;
-  return Math.max(
-    0,
-    Math.round((new Date(hoje()) - new Date(g.retorno)) / 86400000),
-  );
+  return pendente(g) && g.retorno ? diasDesde(g.retorno) : null;
 }
 const textoDias = (d) => (d === 1 ? "1 dia" : `${d} dias`);
-// Pendentes primeiro (as mais antigas no topo), depois as resolvidas
-const prioridade = (g) => (pendente(g) ? (diasParado(g) ?? -1) : -2);
+// "Enviar para fábrica" primeiro, depois as pendentes mais antigas, depois as resolvidas
+const prioridade = (g) =>
+  pendente(g)
+    ? (diasParado(g) ?? -1) + (g.status === "enviar" ? 100000 : 0)
+    : -2;
 
 function criar(tag, texto, classe) {
   const el = document.createElement(tag);
@@ -152,11 +159,84 @@ function avisar({
 }
 
 // ---------- tabela ----------
+const opc = (valor, texto) => {
+  const o = criar("option", texto);
+  o.value = valor;
+  return o;
+};
+
+function rotuloMes(m) {
+  const [a, n] = m.split("-");
+  const texto = new Date(Number(a), Number(n) - 1, 1).toLocaleDateString(
+    "pt-BR",
+    { month: "long", year: "numeric" },
+  );
+  return texto[0].toUpperCase() + texto.slice(1);
+}
+
+// Mês da garantia: pela data de retorno; se não houver, pelo dia em que foi cadastrada
+function dataDoId(id) {
+  const t = parseInt(id, 36);
+  return t > 1.5e12 && t < 4e12 ? new Date(t).toLocaleDateString("en-CA") : "";
+}
+const mesDe = (g) => (g.retorno || dataDoId(g.id) || hoje()).slice(0, 7);
+
+// Fluxo da fábrica: "Enviar para fábrica" -> "Aguardando fabricante" -> "Trocado" ou "Recusado".
+// Depois de passar por ele, a garantia fica na aba de envios (g.fabrica) e não volta para a lista do mês.
+const foiEnviado = (g) =>
+  g.status === "aguardando" ||
+  ((g.status === "trocado" || g.status === "recusado") && g.fabrica === true);
+const daFabrica = (g) => g.status === "enviar" || foiEnviado(g);
+const mesEnvio = (g) =>
+  (g.enviadoEm || g.retorno || dataDoId(g.id) || hoje()).slice(0, 7);
+
+const td = (texto, detalhe) => {
+  const el = criar("td", texto || "—");
+  if (detalhe) el.append(criar("small", detalhe));
+  return el;
+};
+
+function tdPedido(g) {
+  const el = criar("td");
+  el.append(criar("button", g.pedido, "pedido")); // botão: dá para abrir pelo teclado
+  if (g.nf) el.append(criar("small", `NF ${g.nf}`));
+  return el;
+}
+
+function tdStatus(g) {
+  const el = criar("td");
+  el.append(criar("span", STATUS[g.status], `status ${g.status}`));
+  const dias = diasParado(g);
+  if (dias > PRAZO_DIAS) {
+    const aviso = criar("small");
+    aviso.append(
+      criar("span", `Atrasada: ${textoDias(dias)}`, "status recusado"),
+    );
+    el.append(aviso);
+  } else if (dias !== null) {
+    el.append(criar("small", `há ${textoDias(dias)}`));
+  } else if (pendente(g)) {
+    el.append(criar("small", "sem data de retorno"));
+  }
+  return el;
+}
+
 function desenhar() {
+  const nEnvios = garantias.filter((g) => g.status === "enviar").length;
+  $("contaEnvios").textContent = nEnvios || "";
+  $("contaEnvios").classList.toggle("alerta", nEnvios > 0);
+  $("abaGarantias").classList.toggle("ativa", aba === "garantias");
+  $("abaEnvios").classList.toggle("ativa", aba === "envios");
+  $("visaoGarantias").hidden = aba !== "garantias";
+  $("visaoEnvios").hidden = aba !== "envios";
+  if (aba === "envios") desenharEnvios();
+  else desenharGarantias();
+}
+
+function desenharGarantias() {
   const termo = normalizar($("busca").value).trim();
   const semEspacos = termo.replace(/\s/g, "");
-
-  const achadas = garantias.filter((g) => {
+  const casa = (g) => {
     const texto = normalizar(
       [
         ...CAMPOS.map((c) => g[c]),
@@ -166,78 +246,292 @@ function desenhar() {
       ].join(" | "),
     );
     return (
-      !termo ||
       texto.includes(termo) ||
       (/^\d{12,}$/.test(semEspacos) && texto.includes(semEspacos))
     );
-  });
+  };
+  const abertas = (g) => g.status === "analise";
 
-  const botoes = [["todas", "Todas"], ...Object.entries(STATUS)].map(
-    ([valor, nome]) => {
-      const total = achadas.filter(
-        (g) => valor === "todas" || g.status === valor,
-      ).length;
-      const botao = criar(
-        "button",
-        `${nome} ${total}`,
-        filtro === valor ? "btn ativo" : "btn",
-      );
-      botao.onclick = () => {
-        filtro = valor;
-        desenhar();
-      };
-      return botao;
-    },
+  // Mês: a lista mostra um mês por vez. A pesquisa procura em todos os meses.
+  const meses = [...new Set([hoje().slice(0, 7), ...garantias.map(mesDe)])]
+    .sort()
+    .reverse();
+  if (
+    !meses.includes(mesSelecionado) &&
+    mesSelecionado !== "todos" &&
+    mesSelecionado !== "pendentes"
+  )
+    mesSelecionado = hoje().slice(0, 7);
+  $("mes").replaceChildren(
+    ...meses.map((m) => opc(m, rotuloMes(m))),
+    opc("todos", "Todos os meses"),
+    opc("pendentes", "Pendentes de todos os meses"),
   );
+  $("mes").value = mesSelecionado;
+  $("mes").disabled = Boolean(termo);
+
+  let lista;
+  if (termo) lista = garantias.filter(casa);
+  else if (mesSelecionado === "pendentes") lista = garantias.filter(abertas);
+  else if (mesSelecionado === "todos")
+    lista = garantias.filter((g) => !daFabrica(g));
+  else
+    lista = garantias.filter(
+      (g) => !daFabrica(g) && mesDe(g) === mesSelecionado,
+    );
+
+  const aviso = $("avisoMeses");
+  const outros = garantias.filter(
+    (g) => abertas(g) && mesDe(g) !== mesSelecionado,
+  ).length;
+  aviso.replaceChildren();
+  if (termo) aviso.append("Pesquisando em todos os meses e abas.");
+  else if (mesSelecionado === "pendentes")
+    aviso.append("Mostrando as pendentes de todos os meses.");
+  else if (mesSelecionado !== "todos" && outros) {
+    const ver = criar("button", "Ver pendentes", "link");
+    ver.onclick = () => {
+      mesSelecionado = "pendentes";
+      desenhar();
+    };
+    aviso.append(`Há ${outros} garantia(s) pendente(s) em outros meses. `, ver);
+  }
+  aviso.hidden = !aviso.childNodes.length;
+
+  const opcoes = Object.entries(STATUS).filter(
+    ([valor]) => termo || ["analise", "trocado", "recusado"].includes(valor),
+  );
+  const botoes = [["todas", "Todas"], ...opcoes].map(([valor, nome]) => {
+    const total = lista.filter(
+      (g) => valor === "todas" || g.status === valor,
+    ).length;
+    const botao = criar(
+      "button",
+      `${nome} ${total}`,
+      filtro === valor ? "btn ativo" : "btn",
+    );
+    botao.onclick = () => {
+      filtro = valor;
+      desenhar();
+    };
+    return botao;
+  });
   $("filtros").replaceChildren(...botoes);
 
-  const visiveis = achadas
+  const visiveis = lista
     .filter((g) => filtro === "todas" || g.status === filtro)
     .sort((a, b) => prioridade(b) - prioridade(a));
   $("linhas").replaceChildren(...visiveis.map(linha));
   $("vazio").hidden = visiveis.length > 0;
-  $("vazio").textContent = garantias.length
-    ? "Nenhuma garantia encontrada. Confira a busca ou o filtro."
-    : "Nenhuma garantia ainda. Clique em “Nova garantia” para cadastrar.";
+  $("vazio").textContent = !garantias.length
+    ? "Nenhuma garantia ainda. Clique em “Nova garantia” para cadastrar."
+    : termo || filtro !== "todas"
+      ? "Nenhuma garantia encontrada. Confira a busca ou o filtro."
+      : "Nenhuma garantia neste período.";
 }
 
 function linha(g) {
-  const tr = criar("tr", undefined, g.id === editando ? "selecionada" : "");
-  const celula = (texto, detalhe) => {
-    const td = criar("td", texto || "—");
-    if (detalhe) td.append(criar("small", detalhe));
-    tr.append(td);
-    return td;
-  };
-
-  const abrirBotao = criar("button", g.pedido); // permite abrir pelo teclado
-  const primeira = celula("");
-  primeira.replaceChildren(abrirBotao);
-  if (g.nf) primeira.append(criar("small", `NF ${g.nf}`));
-  celula(g.cliente, g.codCliente && `Cód. ${g.codCliente}`);
-  celula(
-    g.produto,
-    [g.codProduto && `Cód. ${g.codProduto}`, g.marca]
+  const tr = criar(
+    "tr",
+    undefined,
+    [g.id === editando && "selecionada", g.status === "enviar" && "urgente"]
       .filter(Boolean)
-      .join(", "),
+      .join(" "),
   );
-  celula(dataBR(g.venda), dataBR(g.retorno));
-  celula(g.motivo);
-  celula(g.ordem);
-  const status = celula("");
-  status.replaceChildren(criar("span", STATUS[g.status], `status ${g.status}`));
-  const dias = diasParado(g);
-  if (dias > PRAZO_DIAS) {
-    const aviso = criar("small");
-    aviso.append(
-      criar("span", `Atrasada: ${textoDias(dias)}`, "status recusado"),
-    );
-    status.append(aviso);
-  } else if (dias !== null) {
-    status.append(criar("small", `há ${textoDias(dias)}`));
-  } else if (pendente(g)) {
-    status.append(criar("small", "sem data de retorno"));
+  tr.append(
+    tdPedido(g),
+    td(g.cliente, g.codCliente && `Cód. ${g.codCliente}`),
+    td(
+      g.produto,
+      [g.codProduto && `Cód. ${g.codProduto}`, g.marca]
+        .filter(Boolean)
+        .join(", "),
+    ),
+    td(dataBR(g.venda), dataBR(g.retorno)),
+    td(g.motivo),
+    td(g.ordem),
+    tdStatus(g),
+  );
+  tr.onclick = () => verDetalhes(g);
+  return tr;
+}
+
+// ---------- aba de envios para a fábrica ----------
+function desenharEnvios() {
+  // 1) Para enviar agora: tudo que está com "Enviar para fábrica", em um bloco por marca
+  const paraEnviar = garantias
+    .filter((g) => g.status === "enviar")
+    .sort((a, b) => (a.retorno || "").localeCompare(b.retorno || ""));
+  const grupos = new Map();
+  paraEnviar.forEach((g) => {
+    const nome = (g.marca || "").trim() || "Sem marca";
+    if (!grupos.has(normalizar(nome)))
+      grupos.set(normalizar(nome), {
+        nome: nome[0].toUpperCase() + nome.slice(1),
+        itens: [],
+      });
+    grupos.get(normalizar(nome)).itens.push(g);
+  });
+  const linhas = [...grupos.values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome))
+    .flatMap((grupo) => {
+      const cabecalho = criar("tr", undefined, "grupo");
+      const celula = criar("td", `${grupo.nome} · ${grupo.itens.length}`);
+      celula.colSpan = 7;
+      cabecalho.append(celula);
+      return [cabecalho, ...grupo.itens.map(linhaEnvio)];
+    });
+  $("linhasEnvios").replaceChildren(...linhas);
+  $("vazioEnvios").hidden = paraEnviar.length > 0;
+
+  // 2) Enviados: ficam aqui, separados por mês de envio, até a fábrica trocar ou recusar
+  const enviados = garantias.filter(foiEnviado);
+  const meses = [...new Set([hoje().slice(0, 7), ...enviados.map(mesEnvio)])]
+    .sort()
+    .reverse();
+  if (
+    !meses.includes(mesEnvios) &&
+    mesEnvios !== "todos" &&
+    mesEnvios !== "aguardando"
+  )
+    mesEnvios = hoje().slice(0, 7);
+  $("mesEnvios").replaceChildren(
+    ...meses.map((m) => opc(m, rotuloMes(m))),
+    opc("todos", "Todos os meses"),
+    opc("aguardando", "Aguardando fabricante (todos os meses)"),
+  );
+  $("mesEnvios").value = mesEnvios;
+
+  let lista;
+  if (mesEnvios === "todos") lista = enviados;
+  else if (mesEnvios === "aguardando")
+    lista = enviados.filter((g) => g.status === "aguardando");
+  else lista = enviados.filter((g) => mesEnvio(g) === mesEnvios);
+
+  const aviso = $("avisoEnvios");
+  const outros = enviados.filter(
+    (g) => g.status === "aguardando" && mesEnvio(g) !== mesEnvios,
+  ).length;
+  aviso.replaceChildren();
+  if (mesEnvios === "aguardando")
+    aviso.append("Mostrando os que aguardam a fábrica, de todos os meses.");
+  else if (mesEnvios !== "todos" && outros) {
+    const ver = criar("button", "Ver", "link");
+    ver.onclick = () => {
+      mesEnvios = "aguardando";
+      desenhar();
+    };
+    aviso.append(`Há ${outros} aguardando a fábrica em outros meses. `, ver);
   }
+  aviso.hidden = !aviso.childNodes.length;
+
+  const botoes = [
+    ["todas", "Todas"],
+    ["aguardando", STATUS.aguardando],
+    ["trocado", STATUS.trocado],
+    ["recusado", STATUS.recusado],
+  ].map(([valor, nome]) => {
+    const total = lista.filter(
+      (g) => valor === "todas" || g.status === valor,
+    ).length;
+    const botao = criar(
+      "button",
+      `${nome} ${total}`,
+      filtroEnvios === valor ? "btn ativo" : "btn",
+    );
+    botao.onclick = () => {
+      filtroEnvios = valor;
+      desenhar();
+    };
+    return botao;
+  });
+  $("filtrosEnvios").replaceChildren(...botoes);
+
+  const visiveis = lista
+    .filter((g) => filtroEnvios === "todas" || g.status === filtroEnvios)
+    .sort((a, b) => (b.enviadoEm || "").localeCompare(a.enviadoEm || ""));
+  $("linhasEnviados").replaceChildren(...visiveis.map(linhaEnviado));
+  $("vazioEnviados").hidden = visiveis.length > 0;
+}
+
+function linhaEnvio(g) {
+  const dias = diasParado(g);
+  const parado = criar("td");
+  parado.append(
+    criar(
+      "span",
+      dias === null ? "—" : textoDias(dias),
+      dias > PRAZO_DIAS ? "status recusado" : undefined,
+    ),
+  );
+
+  const enviado = criar("button", "Marcar como enviado", "btn");
+  enviado.onclick = (e) => {
+    e.stopPropagation(); // não abre os detalhes
+    const lista = garantias.map((x) =>
+      x.id === g.id
+        ? { ...x, status: "aguardando", fabrica: true, enviadoEm: hoje() }
+        : x,
+    );
+    if (gravar(lista)) desenhar();
+  };
+  const acao = criar("td");
+  acao.append(enviado);
+
+  const tr = criar("tr", undefined, "urgente");
+  tr.append(
+    tdPedido(g),
+    td(g.cliente, g.codCliente && `Cód. ${g.codCliente}`),
+    td(
+      g.produto,
+      [g.codProduto && `Cód. ${g.codProduto}`, g.serie && `Série ${g.serie}`]
+        .filter(Boolean)
+        .join(", "),
+    ),
+    td(dataBR(g.retorno)),
+    td(g.motivo),
+    parado,
+    acao,
+  );
+  tr.onclick = () => verDetalhes(g);
+  return tr;
+}
+
+function linhaEnviado(g) {
+  const situacao = criar("select", undefined, g.status); // a classe dá a cor do status
+  situacao.setAttribute("aria-label", "Situação na fábrica");
+  ["aguardando", "trocado", "recusado"].forEach((s) =>
+    situacao.append(opc(s, STATUS[s])),
+  );
+  situacao.value = g.status;
+  situacao.onclick = (e) => e.stopPropagation(); // não abre os detalhes
+  situacao.onchange = () => {
+    const lista = garantias.map((x) =>
+      x.id === g.id ? { ...x, status: situacao.value, fabrica: true } : x,
+    );
+    if (gravar(lista)) desenhar();
+  };
+  const celulaSituacao = criar("td");
+  celulaSituacao.append(situacao);
+
+  const espera =
+    g.status === "aguardando" && g.enviadoEm
+      ? `há ${textoDias(diasDesde(g.enviadoEm))}`
+      : "";
+  const tr = criar("tr");
+  tr.append(
+    tdPedido(g),
+    td(g.cliente, g.codCliente && `Cód. ${g.codCliente}`),
+    td(
+      g.produto,
+      [g.codProduto && `Cód. ${g.codProduto}`, g.marca]
+        .filter(Boolean)
+        .join(", "),
+    ),
+    td(dataBR(g.enviadoEm), espera),
+    td(g.motivo),
+    celulaSituacao,
+  );
   tr.onclick = () => verDetalhes(g);
   return tr;
 }
@@ -340,6 +634,18 @@ form.addEventListener("submit", async (e) => {
     .map((b) => ({ chave: b.querySelector("input").value }))
     .filter((c) => c.chave);
 
+  // Controle do fluxo da fábrica (não aparece no formulário)
+  const anterior = garantias.find((g) => g.id === editando);
+  registro.fabrica =
+    registro.status === "analise"
+      ? false
+      : Boolean(anterior?.fabrica) ||
+        registro.status === "enviar" ||
+        registro.status === "aguardando";
+  registro.enviadoEm = anterior?.enviadoEm || "";
+  if (registro.status === "aguardando" && !registro.enviadoEm)
+    registro.enviadoEm = hoje();
+
   if (
     registro.chaves.some((c) => !chaveValida(c.chave)) &&
     !(await avisar({
@@ -433,6 +739,7 @@ async function verDetalhes(g) {
       ["Data do retorno", dataBR(g.retorno)],
       ["Motivo", g.motivo],
       ["Ordem", g.ordem],
+      ...(g.enviadoEm ? [["Enviado à fábrica em", dataBR(g.enviadoEm)]] : []),
       ...(diasParado(g) === null
         ? []
         : [["Parada há", textoDias(diasParado(g))]]),
@@ -598,5 +905,23 @@ $("addChave").onclick = () => {
 window.addEventListener("beforeunload", (e) => {
   if (alterado) e.preventDefault();
 });
+$("abaGarantias").onclick = () => {
+  aba = "garantias";
+  desenhar();
+};
+$("abaEnvios").onclick = () => {
+  aba = "envios";
+  desenhar();
+};
+$("mes").onchange = () => {
+  mesSelecionado = $("mes").value;
+  desenhar();
+};
+$("mesEnvios").onchange = () => {
+  mesEnvios = $("mesEnvios").value;
+  desenhar();
+};
+mesSelecionado = hoje().slice(0, 7);
+mesEnvios = hoje().slice(0, 7);
 desenhar();
 mostrarBackup();
